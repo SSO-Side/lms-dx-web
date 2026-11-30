@@ -3,7 +3,10 @@ import { Role } from "@prisma/client";
 import {
   canAccessCohortPure,
   canManageCohortAccountPure,
-  canViewDocumentFilePure,
+  canAssignCohortStaffPure,
+  canManageAcademyChatDocsPure,
+  canManageSubAccountsPure,
+  canViewDocumentPure,
   canViewSubmissionFilePure,
   canEditTeamProjectPure,
   canViewTeamProjectPure,
@@ -28,7 +31,7 @@ describe("반 간 접근 차단 테스트 (permissions.md §3)", () => {
   };
   const mgrAMembership: UserCohortMembership = {
     enrolledCohortIds: [],
-    staffCohortIds: [1], // 반 A만 담당
+    staffCohortIds: [1], // 반 A만 주담당 배정(서브 관리자는 배정과 무관하게 학원 전체 반)
   };
 
   const instA: UserAccessInfo = {
@@ -96,16 +99,29 @@ describe("반 간 접근 차단 테스트 (permissions.md §3)", () => {
   });
 
   const testCases = [
+    // 서브 관리자(MANAGER): 배정과 무관하게 같은 학원의 모든 반, 다른 학원은 거부
     {
-      actorName: "mgr_a",
-      desc: "반 B의 출결 조회·입력",
-      fn: () => canAccessCohortPure(mgrA, cohortB, mgrAMembership),
+      actorName: "mgr_a(서브 관리자)",
+      desc: "배정되지 않은 같은 학원 반 B의 출결 조회·입력",
+      fn: () => canAccessCohortPure(mgrA, cohortB, mgrAMembership) && hasActionPermission(mgrA.role, "attendance:write"),
+      expected: true,
+    },
+    {
+      actorName: "mgr_a(서브 관리자)",
+      desc: "다른 학원 반의 티켓·증빙",
+      fn: () => canAccessCohortPure(mgrA, cohortOtherAcademy, { enrolledCohortIds: [], staffCohortIds: [3] }),
       expected: false,
     },
     {
-      actorName: "mgr_a",
-      desc: "반 B 수강생의 티켓·증빙",
-      fn: () => canAccessCohortPure(mgrA, cohortB, mgrAMembership),
+      actorName: "학원 없는 서브 관리자",
+      desc: "반 A 조회",
+      fn: () => canAccessCohortPure({ ...mgrA, academyId: null }, cohortA, mgrAMembership),
+      expected: false,
+    },
+    {
+      actorName: "비활성 서브 관리자",
+      desc: "반 A 조회",
+      fn: () => canAccessCohortPure({ ...mgrA, status: "INACTIVE" }, cohortA, mgrAMembership),
       expected: false,
     },
     {
@@ -182,8 +198,8 @@ describe("반 간 접근 차단 테스트 (permissions.md §3)", () => {
     },
     {
       actorName: "acad_admin",
-      desc: "반 A 경로로 다른 반(B) 매니저 비활성화",
-      fn: () => canManageCohortAccountPure({ role: Role.MANAGER, academyId: 10, enrolledInCohort: false, staffInCohort: false }, cohortA),
+      desc: "반 A 경로로 서브 관리자 비활성화 (서브 계정 화면에서만)",
+      fn: () => canManageCohortAccountPure({ role: Role.MANAGER, academyId: 10, enrolledInCohort: false, staffInCohort: true }, cohortA),
       expected: false,
     },
     {
@@ -198,7 +214,82 @@ describe("반 간 접근 차단 테스트 (permissions.md §3)", () => {
       fn: () => canManageCohortAccountPure({ role: acadAdmin.role, academyId: 10, enrolledInCohort: false, staffInCohort: true }, cohortA),
       expected: false,
     },
-    // M7 서류 파일 열람 (반 접근 → resume:review 권한 → 리소스 단위 검사)
+    // 담당 교직원 배정 대상 검사: 같은 학원의 활성 매니저·강사만
+    {
+      actorName: "acad_admin",
+      desc: "반 A에 같은 학원 매니저 배정",
+      fn: () => canAssignCohortStaffPure({ role: Role.MANAGER, academyId: 10, status: "ACTIVE" }, cohortA),
+      expected: true,
+    },
+    {
+      actorName: "acad_admin",
+      desc: "반 A에 다른 학원 강사 배정",
+      fn: () => canAssignCohortStaffPure({ role: Role.INSTRUCTOR, academyId: 99, status: "ACTIVE" }, cohortA),
+      expected: false,
+    },
+    {
+      actorName: "acad_admin",
+      desc: "반 A 담당자로 수강생 배정",
+      fn: () => canAssignCohortStaffPure({ role: Role.STUDENT, academyId: 10, status: "ACTIVE" }, cohortA),
+      expected: false,
+    },
+    {
+      actorName: "acad_admin",
+      desc: "반 A에 비활성 매니저 배정",
+      fn: () => canAssignCohortStaffPure({ role: Role.MANAGER, academyId: 10, status: "INACTIVE" }, cohortA),
+      expected: false,
+    },
+    {
+      actorName: "mgr_a(서브 관리자)",
+      desc: "반 B 담당 교직원 배정·수강생 계정 관리 (account:manage)",
+      fn: () => canAccessCohortPure(mgrA, cohortB, mgrAMembership) && hasActionPermission(mgrA.role, "account:manage"),
+      expected: true,
+    },
+    // 서브 계정(서브 관리자) 발급·재설정·비활성화: 학원에 속한 활성 슈퍼어드민만
+    {
+      actorName: "acad_admin(슈퍼어드민)",
+      desc: "서브 계정 관리",
+      fn: () => canManageSubAccountsPure(acadAdmin),
+      expected: true,
+    },
+    {
+      actorName: "mgr_a(서브 관리자)",
+      desc: "서브 계정 관리",
+      fn: () => canManageSubAccountsPure(mgrA),
+      expected: false,
+    },
+    {
+      actorName: "시스템 관리자(ADMIN)",
+      desc: "서브 계정 관리",
+      fn: () => canManageSubAccountsPure({ ...acadAdmin, role: Role.ADMIN }),
+      expected: false,
+    },
+    {
+      actorName: "비밀번호 변경 전 슈퍼어드민",
+      desc: "서브 계정 관리",
+      fn: () => canManageSubAccountsPure({ ...acadAdmin, mustChangePassword: true }),
+      expected: false,
+    },
+    // 학원 공통 챗봇 문서: 반이 아니라 계정의 학원 단위로 관리한다
+    {
+      actorName: "acad_admin",
+      desc: "학원 공통 문서 관리",
+      fn: () => canManageAcademyChatDocsPure(acadAdmin),
+      expected: true,
+    },
+    {
+      actorName: "mgr_a(서브 관리자)",
+      desc: "학원 공통 문서 관리",
+      fn: () => canManageAcademyChatDocsPure(mgrA),
+      expected: false,
+    },
+    {
+      actorName: "학원 없는 관리자",
+      desc: "학원 공통 문서 관리",
+      fn: () => canManageAcademyChatDocsPure({ ...acadAdmin, academyId: null }),
+      expected: false,
+    },
+    // M7 서류 내용 열람 (반 접근 → resume:review 권한 → 리소스 단위 검사)
     {
       actorName: "inst_b(반 B 강사)",
       desc: "반 A 수강생 s01의 서류 열람",
@@ -207,7 +298,7 @@ describe("반 간 접근 차단 테스트 (permissions.md §3)", () => {
         const instBMembership: UserCohortMembership = { enrolledCohortIds: [], staffCohortIds: [2] };
         return (
           canAccessCohortPure(instB, cohortA, instBMembership) &&
-          canViewDocumentFilePure({ id: instB.id, role: instB.role }, cohortA.id, { cohortId: cohortA.id, ownerId: s01.id })
+          canViewDocumentPure({ id: instB.id, role: instB.role }, cohortA.id, { cohortId: cohortA.id, ownerId: s01.id })
         );
       },
       expected: false,
@@ -218,17 +309,26 @@ describe("반 간 접근 차단 테스트 (permissions.md §3)", () => {
       fn: () =>
         canAccessCohortPure(s01, cohortA, s01Membership) &&
         hasActionPermission(s01.role, "resume:own") &&
-        canViewDocumentFilePure({ id: s01.id, role: s01.role }, cohortA.id, { cohortId: cohortA.id, ownerId: s02.id }),
+        canViewDocumentPure({ id: s01.id, role: s01.role }, cohortA.id, { cohortId: cohortA.id, ownerId: s02.id }),
       expected: false,
     },
     {
       actorName: "mgr_a",
-      desc: "반 A 수강생 서류 파일 열람 (상태만 허용)",
+      desc: "반 A 수강생 서류 내용 열람 (상태만 허용)",
       fn: () =>
         canAccessCohortPure(mgrA, cohortA, mgrAMembership) &&
         hasActionPermission(mgrA.role, "resume:review") &&
-        canViewDocumentFilePure({ id: mgrA.id, role: mgrA.role }, cohortA.id, { cohortId: cohortA.id, ownerId: s01.id }),
+        canViewDocumentPure({ id: mgrA.id, role: mgrA.role }, cohortA.id, { cohortId: cohortA.id, ownerId: s01.id }),
       expected: false,
+    },
+    {
+      actorName: "s01",
+      desc: "본인 서류(면접 연동 포함) 열람",
+      fn: () =>
+        canAccessCohortPure(s01, cohortA, s01Membership) &&
+        hasActionPermission(s01.role, "resume:own") &&
+        canViewDocumentPure({ id: s01.id, role: s01.role }, cohortA.id, { cohortId: cohortA.id, ownerId: s01.id }),
+      expected: true,
     },
     // M1 과제 제출 파일 열람 (반 접근 → assignment:read → 리소스 단위 검사)
     {
