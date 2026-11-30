@@ -32,6 +32,31 @@ export function checkPdf(file: { name: string; type: string; size: number }, hea
   return null;
 }
 
+/** 챗봇 문서 형식(확장자 → 저장 MIME). md·txt는 학원이 만든 FAQ 같은 보충 자료용 */
+export const CHAT_DOC_MIME: Record<string, string> = { pdf: "application/pdf", md: "text/markdown; charset=utf-8", txt: "text/plain; charset=utf-8" };
+
+/**
+ * 챗봇 문서 검사: PDF는 checkPdf, md·txt는 UTF-8 글자이고 NUL 바이트가 없는지(확장자만 바꾼 바이너리 차단).
+ * MIME은 브라우저마다 달라(md는 빈 값이 많다) 보지 않는다. 통과하면 저장할 확장자·MIME.
+ */
+export function checkChatDoc(file: { name: string; type: string; size: number }, data: Buffer): { ext: string; mime: string } | { error: string } {
+  const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
+  if (!CHAT_DOC_MIME[ext] || !file.name.includes(".")) return { error: "PDF·MD·TXT 파일만 올릴 수 있습니다." };
+  if (ext === "pdf") {
+    const bad = checkPdf(file, data.subarray(0, 8));
+    return bad ? { error: bad } : { ext, mime: CHAT_DOC_MIME.pdf };
+  }
+  if (file.size <= 0 || data.length === 0) return { error: "빈 파일입니다." };
+  if (file.size > DOCUMENT_MAX_BYTES) return { error: "파일은 10MB 이하만 올릴 수 있습니다." };
+  if (data.includes(0)) return { error: "글자 파일이 아닙니다." };
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(data);
+  } catch {
+    return { error: "UTF-8로 저장한 글자 파일만 올릴 수 있습니다." };
+  }
+  return { ext, mime: CHAT_DOC_MIME[ext] };
+}
+
 /** 쇼케이스 이미지 한도(5MB) */
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 /** 쇼케이스 이미지 확장자 → MIME */
