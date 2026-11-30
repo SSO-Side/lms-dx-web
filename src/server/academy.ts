@@ -1,28 +1,19 @@
 "use server";
 
-// 학원 관리 서버 액션: 반 개설, 명부 CSV 검증, 계정 일괄 발급, 비밀번호 재설정, 계정 비활성화.
-import crypto from "crypto";
+// 학원 관리 서버 액션: 반 개설, 명부 CSV 검증, 계정 일괄 발급, 담당 교직원 배정, 비밀번호 재설정, 계정 비활성화.
 import bcrypt from "bcryptjs";
 import { Role, StaffRole, EnrollmentStatus, ActiveStatus } from "@prisma/client";
+import { deactivateUserWithHandOff, handOffOpenTickets } from "./staff-handoff";
 import { db } from "@/lib/db";
 import { requireAuthUser } from "@/lib/auth/session";
+import { generateTempPassword } from "@/lib/auth/temp-password";
 import { requireCohortAccess } from "@/lib/access/requireCohortAccess";
-import { canManageCohortAccountPure } from "@/lib/access/checker";
+import { canAssignCohortStaffPure, canManageCohortAccountPure, isAcademyStaffRole } from "@/lib/access/checker";
 import { parseRosterCSV, type ParsedAccountRow } from "@/lib/csv";
 import { z } from "zod";
 import { isYmd, ymdToDate } from "@/lib/dates";
 import { DEFAULT_ATTENDANCE_CONFIG } from "@/lib/attendance/compute";
 import { DEFAULT_WEEKLY_SCHEDULE, generateMonthlyPeriods, generateTrainingDays } from "@/lib/attendance/schedule";
-
-function generateTempPassword(length = 10): string {
-  const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$";
-  let result = "";
-  const randomBytes = crypto.randomBytes(length);
-  for (let i = 0; i < length; i++) {
-    result += chars[randomBytes[i] % chars.length];
-  }
-  return result;
-}
 
 const cohortInputSchema = z.object({
   name: z.string().trim().min(1, "과정명은 필수입니다.").max(200),
@@ -38,7 +29,8 @@ const cohortInputSchema = z.object({
 /** 반 개설: 반 정보·담당자·훈련일·단위기간을 한 번에 만든다. */
 export async function createCohortAction(prevState: unknown, formData: FormData) {
   const user = await requireAuthUser();
-  if (user.role !== Role.ACADEMY_ADMIN && user.role !== Role.ADMIN) {
+  // 슈퍼어드민·서브 관리자·시스템 관리자
+  if (!isAcademyStaffRole(user.role)) {
     return { error: "반 개설 권한이 없습니다." };
   }
 
@@ -160,6 +152,12 @@ export async function bulkIssueAccountsAction(cohortId: number, validRows: Parse
       where: { loginId: row.loginId },
     });
 
+    // 명부로는 수강생·강사만 발급한다(서브 관리자는 서브 계정 화면). 검증을 건너뛴 요청도 서버에서 막는다.
+    if (row.role !== Role.STUDENT && row.role !== Role.INSTRUCTOR) {
+      skipped.push({ line: row.line, name: row.name, loginId: row.loginId, reason: "명부로 발급할 수 없는 역할" });
+      continue;
+    }
+
     if (existing) {
       // 기존 계정은 덮어쓰지 않고 건너뛴 행으로 알린다.
       skipped.push({ line: row.line, name: row.name, loginId: row.loginId, reason: "이미 사용 중인 로그인 ID" });
@@ -198,14 +196,6 @@ export async function bulkIssueAccountsAction(cohortId: number, validRows: Parse
           staffRole: StaffRole.INSTRUCTOR,
         },
       });
-    } else if (row.role === Role.MANAGER) {
-      await db.cohortStaff.create({
-        data: {
-          cohortId: ctx.cohortId,
-          userId: newUser.id,
-          staffRole: StaffRole.MANAGER,
-        },
-      });
     }
 
     results.push({
@@ -228,6 +218,75 @@ export async function bulkIssueAccountsAction(cohortId: number, validRows: Parse
     csvContent,
     skipped,
   };
+}
+
+type StaffResult = { ok: true; movedTickets?: number } | { ok: false; error: string };
+
+const userIdSchema = z.number().int().positive();
+
+/** 담당 교직원 후보: 이 반과 같은 학원의 활성 매니저·강사인지 확인한다. 아니면 null. */
+async function findAssignableStaff(cohortId: number, targetUserId: number) {
+  if (!userIdSchema.safeParse(targetUserId).success) return null;
+  const [cohort, target] = await Promise.all([
+    db.cohort.findUnique({ where: { id: cohortId }, select: { id: true, academyId: true } }),
+    db.user.findUnique({ where: { id: targetUserId }, select: { id: true, role: true, academyId: true, status: true } }),
+  ]);
+  if (!cohort || !target || !canAssignCohortStaffPure(target, cohort)) return null;
+  return target;
+}
+
+/** 같은 학원의 기존 매니저·강사를 이 반 담당자로 추가한다. */
+export async function assignStaffAction(cohortId: number, targetUserId: number): Promise<StaffResult> {
+  const ctx = await requireCohortAccess(cohortId, "account:manage");
+
+  const target = await findAssignableStaff(ctx.cohortId, targetUserId);
+  if (!target) return { ok: false, error: "배정할 수 없는 담당자입니다." };
+
+  const created = await db.cohortStaff.createMany({
+    data: [
+      {
+        cohortId: ctx.cohortId,
+        userId: target.id,
+        staffRole: target.role === Role.MANAGER ? StaffRole.MANAGER : StaffRole.INSTRUCTOR,
+      },
+    ],
+    skipDuplicates: true,
+  });
+  if (created.count === 0) return { ok: false, error: "이미 이 반의 담당자입니다." };
+  return { ok: true };
+}
+
+/** 이 반의 주담당 매니저를 바꾼다(반당 1명). */
+export async function setPrimaryManagerAction(cohortId: number, targetUserId: number): Promise<StaffResult> {
+  const ctx = await requireCohortAccess(cohortId, "account:manage");
+
+  const target = await findAssignableStaff(ctx.cohortId, targetUserId);
+  const assigned = target
+    ? await db.cohortStaff.findFirst({
+        where: { cohortId: ctx.cohortId, userId: target.id, staffRole: StaffRole.MANAGER },
+        select: { id: true },
+      })
+    : null;
+  if (!assigned) return { ok: false, error: "이 반에 배정된 활성 매니저만 주담당이 될 수 있습니다." };
+
+  await db.$transaction([
+    db.cohortStaff.updateMany({ where: { cohortId: ctx.cohortId, isPrimary: true }, data: { isPrimary: false } }),
+    db.cohortStaff.updateMany({ where: { id: assigned.id, cohortId: ctx.cohortId }, data: { isPrimary: true } }),
+  ]);
+  return { ok: true };
+}
+
+/** 담당을 해제한다. 그 사람이 맡던 미완료 티켓은 남은 주담당에게 넘기고, 없으면 담당자를 비운다. */
+export async function removeStaffAction(cohortId: number, targetUserId: number): Promise<StaffResult> {
+  const ctx = await requireCohortAccess(cohortId, "account:manage");
+  if (!userIdSchema.safeParse(targetUserId).success) return { ok: false, error: "이 반의 담당자가 아닙니다." };
+
+  return db.$transaction(async (tx): Promise<StaffResult> => {
+    const removed = await tx.cohortStaff.deleteMany({ where: { cohortId: ctx.cohortId, userId: targetUserId } });
+    if (removed.count === 0) return { ok: false, error: "이 반의 담당자가 아닙니다." };
+
+    return { ok: true, movedTickets: await handOffOpenTickets(tx, ctx.cohortId, targetUserId) };
+  });
 }
 
 /**
@@ -294,15 +353,7 @@ export async function deactivateAccountAction(cohortId: number, targetUserId: nu
     return { error: "이 반에서 관리할 수 있는 계정이 아닙니다." };
   }
 
-  await db.user.update({
-    where: { id: targetUser.id },
-    data: { status: ActiveStatus.INACTIVE },
-  });
-
-  // 해당 계정의 활성 세션 모두 삭제
-  await db.authSession.deleteMany({
-    where: { userId: targetUser.id },
-  });
+  await deactivateUserWithHandOff(targetUser.id);
 
   return { success: true };
 }
