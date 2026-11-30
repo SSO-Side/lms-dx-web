@@ -10,7 +10,7 @@ import { canManageAcademyChatDocsPure } from "@/lib/access/checker";
 import { askChatbot, uploadServiceDoc, deleteServiceDoc } from "@/lib/ai/chatbot";
 import { toChatRole } from "@/lib/ai/audience";
 import { CHAT_QUESTION_MAX, CHAT_DOC_TITLE_MAX, type ChatResponse, type ServiceDoc } from "@/lib/ai/types";
-import { checkPdf, saveFile, deleteFile, safeFileName } from "@/lib/storage";
+import { checkChatDoc, saveFile, deleteFile, safeFileName } from "@/lib/storage";
 import { getCohortAcademyId, listVisibleChatDocs } from "./chatbot-queries";
 
 const DENIED = { ok: false as const, error: "권한이 없습니다." };
@@ -46,14 +46,14 @@ async function registerDoc(formData: FormData, owner: { academyId: number; userI
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0].message };
 
   const file = formData.get("file");
-  if (!(file instanceof File)) return { ok: false, error: "PDF 파일을 선택해 주세요." };
+  if (!(file instanceof File) || file.size === 0) return { ok: false, error: "올릴 파일을 선택해 주세요." };
   const buf = Buffer.from(await file.arrayBuffer());
-  const bad = checkPdf({ name: file.name, type: file.type, size: file.size }, buf.subarray(0, 8));
-  if (bad) return { ok: false, error: bad };
+  const kind = checkChatDoc({ name: file.name, type: file.type, size: file.size }, buf);
+  if ("error" in kind) return { ok: false, error: kind.error };
 
-  const key = await saveFile("chatbot", buf, "pdf", "application/pdf");
+  const key = await saveFile("chatbot", buf, kind.ext, kind.mime);
   // 챗봇 서비스에 넘기고, 받아 준 문서만 LMS에 남긴다. 실패하면 저장한 파일도 지운다.
-  const sent = await uploadServiceDoc({ file: buf, title: parsed.data.title, audience: parsed.data.audience, cohortId: null, academyId: owner.academyId });
+  const sent = await uploadServiceDoc({ file: buf, ext: kind.ext, mime: kind.mime, title: parsed.data.title, audience: parsed.data.audience, cohortId: null, academyId: owner.academyId });
   if (!sent.ok) {
     await deleteFile(key).catch(() => {});
     return sent;

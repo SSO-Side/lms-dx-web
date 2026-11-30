@@ -67,6 +67,9 @@ export async function askChatbot(input: ChatRequest, mockDocs: MockDoc[]): Promi
 
 export type UploadDocInput = {
   file: Buffer;
+  /** 검사를 통과한 형식 (checkChatDoc): pdf · md · txt */
+  ext: string;
+  mime: string;
   title: string;
   audience: "STUDENT" | "INSTRUCTOR" | "ALL";
   /** null이면 학원 공통 문서 */
@@ -74,12 +77,12 @@ export type UploadDocInput = {
   academyId: number;
 };
 
-/** PDF를 서비스에 넘긴다. 목 모드면 doc: null (서비스에 없는 문서) */
+/** 문서(PDF·md·txt)를 서비스에 넘긴다. 목 모드면 doc: null (서비스에 없는 문서) */
 export async function uploadServiceDoc(input: UploadDocInput): Promise<{ ok: true; doc: ServiceDoc | null } | { ok: false; error: string }> {
   if (env.USE_AI_MOCK) return { ok: true, doc: null };
   const form = new FormData();
   // 원래 파일 이름은 보내지 않는다 (서비스는 확장자만 쓴다)
-  form.set("file", new Blob([new Uint8Array(input.file)], { type: "application/pdf" }), "document.pdf");
+  form.set("file", new Blob([new Uint8Array(input.file)], { type: input.mime }), `document.${input.ext}`);
   form.set("title", input.title);
   form.set("audience", input.audience);
   form.set("academyId", String(input.academyId));

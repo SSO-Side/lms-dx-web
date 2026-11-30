@@ -1,6 +1,6 @@
 "use client";
 
-// 학원 문서 관리(클라이언트): 챗봇 근거 PDF 등록 폼, 목록, 삭제 확인.
+// 학원 문서 관리(클라이언트): 챗봇 근거 문서(PDF·MD·TXT) 등록 폼, 목록, 삭제 확인.
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FileText, RefreshCw, Trash2 } from "lucide-react";
@@ -80,15 +80,16 @@ export function ChatDocsManager({ docs }: { docs: ChatDocItem[] }) {
       {saved && <Alert tone="success" className="lg:col-span-2">{saved}</Alert>}
       {error && <Alert tone="danger" className="lg:col-span-2">{error}</Alert>}
 
-      <Widget title="매뉴얼 PDF 등록" subtitle="모든 반의 챗봇이 답변 근거로 쓰는 문서입니다. PDF만, 10MB 이하.">
+      <Widget title="매뉴얼 문서 등록" subtitle="모든 반의 챗봇이 답변 근거로 쓰는 문서입니다. PDF·MD·TXT, 10MB 이하.">
         <form onSubmit={onSubmit} className="space-y-3">
           <div className="space-y-1.5">
             <Label htmlFor="cd-title">문서 제목</Label>
             <Input id="cd-title" name="title" required maxLength={CHAT_DOC_TITLE_MAX} placeholder="예: 운영 매뉴얼" />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="cd-file">PDF 파일</Label>
-            <Input id="cd-file" name="file" type="file" accept=".pdf,application/pdf" required />
+            <Label htmlFor="cd-file">문서 파일</Label>
+            <Input id="cd-file" name="file" type="file" accept=".pdf,.md,.txt,application/pdf,text/markdown,text/plain" required />
+            <p className="text-xs text-neutral-500">FAQ처럼 직접 정리한 자료는 MD·TXT(UTF-8)로 올릴 수 있습니다.</p>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="cd-audience">열람 대상</Label>
@@ -104,7 +105,7 @@ export function ChatDocsManager({ docs }: { docs: ChatDocItem[] }) {
         </form>
       </Widget>
 
-      <Widget title="등록된 학원 문서" subtitle={`${docs.length}개`} empty={docs.length === 0 ? { message: "아직 등록된 매뉴얼이 없습니다. 왼쪽에서 PDF를 등록해 주세요." } : false}>
+      <Widget title="등록된 학원 문서" subtitle={`${docs.length}개`} empty={docs.length === 0 ? { message: "아직 등록된 매뉴얼이 없습니다. 왼쪽에서 문서를 등록해 주세요." } : false}>
         {docs.some((d) => d.status === "PROCESSING") && (
           <Button variant="outline" size="sm" onClick={() => router.refresh()} className="mb-2 cursor-pointer">
             <RefreshCw />
