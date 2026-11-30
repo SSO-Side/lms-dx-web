@@ -179,6 +179,22 @@ npm run start      # 운영 방식으로 실행. http://localhost:3333 확인 �
 2. Claude에게 시킬 때는 "`CLAUDE.md`와 `docs/dev-guide.md`를 읽고 이 오류를 고쳐 줘"로 시작합니다.
 3. 30분 넘게 같은 곳에서 막히면 `docs/sync-status.md`의 질문 칸에 적어 둡니다.
 
+## 11. 다른 PC에서 이어 작업하기 (이종섭, Claude Code 사용)
+
+팀원은 1~6단계만 하면 됩니다. 아래는 여러 PC를 오가며 Claude Code로 작업할 때의 추가 절차입니다.
+
+1. **공통 작업 폴더**: workspace 저장소의 `README.md` "새 PC 세팅"대로 `ljs001022` 폴더를 받고, `.ai-usage\setup.ps1`으로 세션 기록 훅을 설치합니다. 공통 규칙 `CLAUDE.md`(인수인계·DB 작업)가 여기서 옵니다.
+2. **이 저장소**: `ljs001022` 폴더 안에 `lms-dx-web` 이름으로 clone합니다. 그 뒤 위 0~6단계(Node 22, Docker DB, `.env`, 마이그레이션, 시드, 실행)를 진행합니다. DB는 PC마다 새로 만들어지고 데이터는 옮겨지지 않습니다(가상 데이터라 시드로 다시 만듭니다).
+3. **챗봇 연동이 필요할 때만**: 같은 폴더에 형제 저장소 `chatbot`을 clone합니다. 평소에는 `USE_AI_MOCK="true"`라서 필요 없습니다.
+4. **저장소에 같이 오는 Claude 설정**: `CLAUDE.md`, `AGENTS.md`, `.claude/launch.json`(개발 서버 `dev`, 포트 3333).
+5. **PC마다 따로라서 옮겨지지 않는 것**:
+   - Claude Code 메모리(`~/.claude/projects/.../memory`). 이 PC에 저장된 작업 선호 두 가지를 새 PC에서 처음 한 번 말해 줍니다.
+     - "여러 모듈 작업은 스스로 판단해서 진행하고, 막힌 것만 나중에 보고 (선조치 후보고)"
+     - "새 모듈은 항상 새 세션에서 시작, 앞 모듈에 의존하면 순서대로"
+   - `.env`(직접 다시 작성), SSH 키·`~/.ssh/config`(서버 배포용, 저장소에 넣지 않음), GitHub 로그인.
+6. **시작할 때**: 두 저장소 모두 `git pull` → Claude Code에서 "인수인계 확인" → `HANDOFF.md`의 다음 할 일부터 진행합니다.
+7. **끝낼 때**: "인수인계 정리"로 `HANDOFF.md`를 갱신해 커밋·push → `/clear` 또는 `/exit`.
+
 ## 하면 안 되는 것 (요약)
 
 - `npx prisma migrate reset`, `npx prisma migrate dev`, `db push --force-reset`, 테이블 DROP
