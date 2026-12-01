@@ -33,7 +33,23 @@ export const serviceDocSchema = z.object({
   id: z.number().int().positive(),
   status: z.enum(["PROCESSING", "READY", "FAILED"]),
   error: z.string().nullish(),
+  /** 글자가 없어 챗봇이 읽지 못한 PDF 쪽 번호 (그림·스캔 쪽). 예전 서비스는 보내지 않는다 */
+  unreadPages: z.array(z.number().int().positive()).nullish(),
 });
 export type ServiceDoc = z.infer<typeof serviceDocSchema>;
+
+/** 쪽 번호 목록 → DB 저장용 '2,6,9,11-15' (이어진 쪽은 범위로, 없으면 null) */
+export function compactPages(pages: number[] | null | undefined): string | null {
+  if (!pages?.length) return null;
+  const sorted = [...new Set(pages)].sort((a, b) => a - b);
+  const parts: string[] = [];
+  for (let i = 0; i < sorted.length; i++) {
+    let j = i;
+    while (j + 1 < sorted.length && sorted[j + 1] === sorted[j] + 1) j++;
+    parts.push(j > i ? `${sorted[i]}-${sorted[j]}` : String(sorted[i]));
+    i = j;
+  }
+  return parts.join(",").slice(0, 300);
+}
 
 export type ChatResult ={ ok: true; data: ChatResponse } | { ok: false; error: string };

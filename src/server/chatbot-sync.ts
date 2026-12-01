@@ -1,6 +1,7 @@
 // 처리 중인 챗봇 문서의 상태를 서비스에서 가져와 갱신한다. 서버 액션이 아니다: 권한 확인을 마친 서버 코드에서만 부른다.
 import { db } from "@/lib/db";
 import { listServiceDocs } from "@/lib/ai/chatbot";
+import { compactPages } from "@/lib/ai/types";
 
 /**
  * 학원 공통 문서 중 PROCESSING이 있을 때만 서비스 목록을 조회한다.
@@ -23,7 +24,7 @@ export async function syncChatDocStatus(academyId: number): Promise<void> {
     if (!doc || doc.status === "PROCESSING") continue;
     await db.chatbotDocument.updateMany({
       where: { id: row.id, academyId, status: "PROCESSING" },
-      data: { status: doc.status, error: doc.error?.slice(0, 500) ?? null },
+      data: { status: doc.status, error: doc.error?.slice(0, 500) ?? null, unreadPages: compactPages(doc.unreadPages) },
     });
   }
 }

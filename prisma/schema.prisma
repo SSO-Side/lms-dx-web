@@ -812,6 +812,8 @@ model ChatbotDocument {
   serviceDocId Int?
   status       ChatDocStatus @default(READY)
   error        String?       @db.VarChar(500)
+  // 챗봇이 글자가 없어 읽지 못한 PDF 쪽('2,6,9,11-15'). 관리자에게 FAQ로 보완하라고 알린다
+  unreadPages  String?       @db.VarChar(300)
 
   academy  Academy @relation(fields: [academyId], references: [id])
   cohort   Cohort? @relation(fields: [cohortId], references: [id])

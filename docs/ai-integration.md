@@ -128,6 +128,7 @@ academyId : 1
 ```
 
 - 처리가 오래 걸리면 `status: "PROCESSING"`으로 먼저 응답하고, 목록 조회에서 `READY` 또는 `FAILED`로 바뀌게 합니다.
+- `unreadPages`(선택, 정수 배열): 글자가 없어 읽지 못한 PDF 쪽 번호(그림·스캔 쪽, 예: `[2, 6, 9, 11]`). LMS는 학원 문서 목록에 "FAQ로 보완" 경고로 보여 줍니다. 없거나 빈 배열이면 경고를 띄우지 않습니다.
 - `GET /api/chat/documents?academyId=1&cohortId=3`은 위 응답 형식의 배열을 돌려줍니다. LMS는 학원 공통 문서만 등록하며(`cohortId` 없음), 목록은 `academyId`만 보내 조회합니다.
 - `DELETE`는 성공 시 `204`입니다. 삭제한 문서는 이후 검색에서 바로 빠져야 합니다.
 

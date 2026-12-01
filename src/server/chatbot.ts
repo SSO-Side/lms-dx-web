@@ -9,7 +9,7 @@ import { requireAuthUser } from "@/lib/auth/session";
 import { canManageAcademyChatDocsPure } from "@/lib/access/checker";
 import { askChatbot, uploadServiceDoc, deleteServiceDoc } from "@/lib/ai/chatbot";
 import { toChatRole } from "@/lib/ai/audience";
-import { CHAT_QUESTION_MAX, CHAT_DOC_TITLE_MAX, type ChatResponse, type ServiceDoc } from "@/lib/ai/types";
+import { CHAT_QUESTION_MAX, CHAT_DOC_TITLE_MAX, compactPages, type ChatResponse, type ServiceDoc } from "@/lib/ai/types";
 import { checkChatDoc, saveFile, deleteFile, safeFileName } from "@/lib/storage";
 import { getCohortAcademyId, listVisibleChatDocs } from "./chatbot-queries";
 
@@ -73,6 +73,7 @@ async function registerDoc(formData: FormData, owner: { academyId: number; userI
         serviceDocId: sent.doc?.id ?? null,
         status,
         error: sent.doc?.error?.slice(0, 500) ?? null,
+        unreadPages: compactPages(sent.doc?.unreadPages),
       },
     });
   } catch (e) {

@@ -20,7 +20,7 @@ export async function listVisibleChatDocs(academyId: number, role: Role) {
 
 const manageSelect = {
   id: true, title: true, audience: true, fileName: true, fileSize: true,
-  serviceDocId: true, status: true, error: true, createdAt: true, uploader: { select: { name: true } },
+  serviceDocId: true, status: true, error: true, unreadPages: true, createdAt: true, uploader: { select: { name: true } },
 } as const;
 
 /** 학원 문서 화면 목록: 학원 공통 문서만 */
@@ -48,6 +48,8 @@ export type ChatDocItem = {
   uploaderName: string;
   status: ChatDocRow["status"] | "UNSYNCED";
   error: string | null;
+  /** 챗봇이 읽지 못한 쪽 표시용 ('2, 6, 9, 11~15'). 없으면 null */
+  unreadPages: string | null;
 };
 
 /** 조회 행 → 화면 표시용. mock이 아닌데 서비스 문서 id가 없으면 "챗봇 미반영" */
@@ -62,5 +64,6 @@ export function toChatDocItem(r: ChatDocRow, mock: boolean): ChatDocItem {
     uploaderName: r.uploader.name,
     status: !mock && r.serviceDocId === null ? "UNSYNCED" : r.status,
     error: r.error,
+    unreadPages: r.unreadPages ? r.unreadPages.split(",").join(", ").replace(/-/g, "~") : null,
   };
 }

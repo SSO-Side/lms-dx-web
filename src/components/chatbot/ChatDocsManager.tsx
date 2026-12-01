@@ -3,7 +3,7 @@
 // 학원 문서 관리(클라이언트): 챗봇 근거 문서(PDF·MD·TXT) 등록 폼, 목록, 삭제 확인.
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { FileText, RefreshCw, Trash2 } from "lucide-react";
+import { FileText, RefreshCw, Trash2, TriangleAlert } from "lucide-react";
 import { uploadAcademyChatDocAction, deleteAcademyChatDocAction } from "@/server/chatbot";
 import type { ChatDocItem } from "@/server/chatbot-queries";
 import { Button } from "@/components/ui/button";
@@ -35,6 +35,12 @@ function DocRow({ doc: d, fileHref, action }: { doc: ChatDocItem; fileHref: stri
         </p>
         {d.status === "FAILED" && <p className="mt-1 text-xs text-status-danger-fg">{d.error ?? "문서를 처리하지 못했습니다."} 삭제한 뒤 다시 등록해 주세요.</p>}
         {d.status === "UNSYNCED" && <p className="mt-1 text-xs text-neutral-500">챗봇에 전달되지 않은 문서입니다. 삭제한 뒤 다시 등록해 주세요.</p>}
+        {d.status === "READY" && d.unreadPages && (
+          <p className="mt-1 flex items-start gap-1 text-xs text-status-warning-fg">
+            <TriangleAlert className="mt-px size-3.5 shrink-0" aria-hidden />
+            <span>{d.unreadPages}쪽은 그림이라 챗봇이 읽지 못합니다. 필요한 내용은 FAQ(MD·TXT)로 정리해 올려 주세요.</span>
+          </p>
+        )}
       </div>
       {action}
     </li>
