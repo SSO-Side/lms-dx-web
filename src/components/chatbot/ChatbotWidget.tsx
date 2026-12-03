@@ -103,6 +103,7 @@ export function ChatbotWidget({ cohortId }: { cohortId: number }) {
                   {m.attendance && (
                     <AttendanceSummaryWidget
                       result={m.attendance.ok ? m.attendance.result : null}
+                      total={m.attendance.ok ? m.attendance.total : undefined}
                       periodLabel={m.attendance.ok ? m.attendance.periodLabel : undefined}
                       lastClosedDate={m.attendance.ok ? m.attendance.lastClosedDate : null}
                       excusedLimit={m.attendance.ok ? m.attendance.excusedLimit : null}

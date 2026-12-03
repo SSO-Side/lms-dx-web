@@ -36,6 +36,22 @@ export type AttendanceResult = {
   counts: { absent: number; late: number; earlyLeave: number; out: number };
 };
 
+/** 과정 전체 횟수 (단위기간별 원시 누계의 합). 환산·잔여는 단위기간마다 따로라 더하지 않는다 */
+export type AttendanceTotal = AttendanceResult["counts"] & { excusedUsed: number };
+
+/** 단위기간별 계산 결과의 횟수를 더한다. */
+export function sumAttendanceCounts(results: Pick<AttendanceResult, "counts" | "excusedUsed">[]): AttendanceTotal {
+  const total: AttendanceTotal = { absent: 0, late: 0, earlyLeave: 0, out: 0, excusedUsed: 0 };
+  for (const r of results) {
+    total.absent += r.counts.absent;
+    total.late += r.counts.late;
+    total.earlyLeave += r.counts.earlyLeave;
+    total.out += r.counts.out;
+    total.excusedUsed += r.excusedUsed;
+  }
+  return total;
+}
+
 /** 반 개설 때 넣는 출결 규칙 기본값. 실제 계산은 반마다 저장된 attendanceConfig를 쓴다. */
 export const DEFAULT_ATTENDANCE_CONFIG: AttendanceConfig = {
   requiredPercent: 80,

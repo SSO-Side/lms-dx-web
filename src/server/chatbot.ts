@@ -12,6 +12,7 @@ import { askChatbot, uploadServiceDoc, deleteServiceDoc } from "@/lib/ai/chatbot
 import { toChatRole } from "@/lib/ai/audience";
 import { CHAT_QUESTION_MAX, CHAT_DOC_TITLE_MAX, compactPages, type ChatAttendanceCard, type ChatResponse, type ServiceDoc } from "@/lib/ai/types";
 import { checkChatDoc, saveFile, deleteFile, safeFileName } from "@/lib/storage";
+import { sumAttendanceCounts } from "@/lib/attendance/compute";
 import { computePeriodAttendance, getAttendanceBase } from "./attendance-queries";
 import { getCohortAcademyId, listVisibleChatDocs } from "./chatbot-queries";
 
@@ -22,8 +23,14 @@ async function myAttendanceCard(cohortId: number, studentId: number): Promise<Ch
   try {
     const base = await getAttendanceBase(cohortId);
     const period = base.currentPeriod;
-    const [mine] = period ? await computePeriodAttendance(cohortId, base, period, studentId) : [];
-    return { ok: true, result: mine?.result ?? null, periodLabel: period?.label, lastClosedDate: base.lastClosedDate, excusedLimit: base.config.excused.limit };
+    // 시작한 단위기간을 모두 계산해 과정 전체 횟수를 더한다
+    const started = base.periods.filter((p) => p.startDate <= base.today || p.id === period?.id);
+    const results = await Promise.all(
+      started.map(async (p) => ({ id: p.id, mine: (await computePeriodAttendance(cohortId, base, p, studentId))[0] }))
+    );
+    const mine = results.find((r) => r.id === period?.id)?.mine;
+    const total = sumAttendanceCounts(results.flatMap((r) => (r.mine ? [r.mine.result] : [])));
+    return { ok: true, result: mine?.result ?? null, total, periodLabel: period?.label, lastClosedDate: base.lastClosedDate, excusedLimit: base.config.excused.limit };
   } catch {
     console.error("[chatbot] 출결 카드 계산 실패");
     return { ok: false };
