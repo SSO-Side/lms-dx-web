@@ -19,7 +19,7 @@ export default async function LeadsPage({ params }: { params: Promise<{ cohortId
     <>
       <SectionSwitch items={careerSections(ctx.cohortId, true)} current="leads" />
       <PageHeader
-        back={{ href: `/app/c/${ctx.cohortId}`, label: "반 홈" }}
+        back={{ href: `/app/c/${ctx.cohortId}`, label: "홈" }}
         title="기업 문의"
         description={`마켓플레이스에서 이 반 프로젝트로 들어온 채용 커피챗·도입 문의입니다. 최근 ${NEW_LEAD_DAYS}일 신규 ${fresh}건.`}
       />

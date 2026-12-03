@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { ChevronRight, Pencil, Send } from "lucide-react";
 import { saveDocumentAction, requestReviewAction } from "@/server/documents";
 import type { DocumentDetail } from "@/server/document-queries";
-import { DOCUMENT_TYPE_LABELS, AI_CONSENT_TEXT } from "@/lib/documents/labels";
+import { DOCUMENT_TYPE_LABELS } from "@/lib/documents/labels";
 import {
   FORM_DOCUMENT_TYPES,
   RESUME_FIELDS,
@@ -33,7 +33,7 @@ export function StudentDocuments({ cohortId, documents }: { cohortId: number; do
 
   return (
     <div className="space-y-4">
-      <p className="text-sm text-neutral-600">이력서와 자기소개서는 각각 1개만 저장할 수 있습니다. 저장한 내용은 면접 화면에서 불러옵니다.</p>
+      <p className="text-sm text-neutral-600">각 서류는 1개씩 저장되며, 면접 화면에 자동으로 연동됩니다.</p>
       <ul className="grid gap-3 md:grid-cols-2">
         {FORM_DOCUMENT_TYPES.map((t) => {
           const d = byType(t);
@@ -138,7 +138,7 @@ function DocumentSheet({
             <SheetBody className="space-y-5">
               <StageSteps status={doc.status} />
               {doc.status === "DRAFT" && doc.notes.length > 0 && <Alert tone="warning">강사 코멘트를 확인해 내용을 고친 뒤 다시 첨삭을 요청하세요.</Alert>}
-              {doc.status === "IN_REVIEW" && <Alert tone="info">강사가 첨삭 중입니다. 내용을 고치면 초안으로 돌아갑니다.</Alert>}
+              {doc.status === "IN_REVIEW" && <Alert tone="info">첨삭이 진행 중입니다. 내용을 수정하면 초안 상태로 돌아갑니다.</Alert>}
               <section className="space-y-2">
                 <h3 className="text-sm font-semibold text-neutral-900">작성 내용</h3>
                 <DocumentContentView type={doc.type} content={doc.content} />
@@ -231,7 +231,7 @@ function EditForm({
     <>
       <SheetHeader>
         <SheetTitle>{DOCUMENT_TYPE_LABELS[type]} {doc ? "수정" : "작성"}</SheetTitle>
-        <SheetDescription>{doc ? "저장하면 상태가 초안으로 돌아갑니다." : "기본 양식에 맞춰 작성합니다."}</SheetDescription>
+        <SheetDescription>{doc ? "수정 내용을 저장하면 초안 상태로 변경됩니다." : "기본 양식에 맞춰 작성합니다."}</SheetDescription>
       </SheetHeader>
       <SheetBody className="space-y-4">
         {type === "RESUME" ? (
@@ -265,7 +265,6 @@ function EditForm({
             </p>
           </div>
         )}
-        <p className="text-xs text-neutral-500">{AI_CONSENT_TEXT}</p>
         {error && <Alert tone="danger">{error}</Alert>}
       </SheetBody>
       <SheetFooter>

@@ -18,7 +18,7 @@ export function TodayLessonWidget({
     <Widget
       title={title}
       density="comfortable"
-      empty={lessons.length === 0 ? { message: "오늘 등록된 수업이 없습니다." } : undefined}
+      empty={lessons.length === 0 ? { message: "오늘 수업 일정이 없습니다." } : undefined}
     >
       <ul className="-mx-1 divide-y divide-neutral-200">
         {lessons.map((l) => (
@@ -64,7 +64,7 @@ export function AssignmentDueWidget({
     <Widget
       title="마감 임박 과제"
       density="comfortable"
-      empty={items.length === 0 ? { message: "마감이 다가오는 과제가 없습니다." } : undefined}
+      empty={items.length === 0 ? { message: "마감이 임박한 과제가 없습니다." } : undefined}
     >
       <ul className="-mx-1 divide-y divide-neutral-200">
         {items.map((a) => (

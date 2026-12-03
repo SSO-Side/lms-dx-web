@@ -46,7 +46,7 @@ export function StudentTickets({
 
       {tickets.length === 0 ? (
         <div className="rounded-xl border border-neutral-200 bg-card px-4 py-10 text-center text-sm text-neutral-500">
-          아직 접수한 티켓이 없습니다.
+          접수한 티켓이 없습니다.
         </div>
       ) : (
         <ul className="divide-y divide-neutral-200 overflow-hidden rounded-xl border border-neutral-200 bg-card">
@@ -184,7 +184,7 @@ function AbsenceSheet({
           {step === 0 && (
             <div className="space-y-1.5">
               <Alert tone="info" className="mb-3">
-                서류가 있는 병결·휴가만 여기서 신청합니다. 지각·조퇴·당일 결석은 담당 매니저에게 연락하면 매니저가 출결에 체크합니다.
+                증빙 서류가 있는 병결·휴가만 신청할 수 있습니다. 지각·조퇴·당일 결석은 담당 매니저에게 연락해 주세요.
               </Alert>
               <Label htmlFor="ab-date">날짜 (하루 단위)</Label>
               <Input
@@ -315,7 +315,7 @@ function InquirySheet({
         <form action={submit} className="flex h-full flex-col">
           <SheetHeader>
             <SheetTitle>문의 등록</SheetTitle>
-            <SheetDescription>상담·서류 발급 등 요청을 담당 매니저에게 보냅니다.</SheetDescription>
+            <SheetDescription>상담·서류 발급 등 궁금한 점을 문의할 수 있습니다.</SheetDescription>
           </SheetHeader>
           <SheetBody className="space-y-4">
             <div className="space-y-1.5">

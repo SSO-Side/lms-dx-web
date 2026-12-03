@@ -37,7 +37,7 @@ export function AttendanceSummaryWidget({ result, periodLabel, lastClosedDate, e
         <div className="space-y-4">
           <div className="flex items-end justify-between gap-3">
             <div>
-              <p className="text-xs text-neutral-500">{periodLabel ? `${periodLabel} ` : ""}잔여 허용 결석</p>
+              <p className="text-xs text-neutral-500">{periodLabel ? `${periodLabel} ` : ""}잔여 결석</p>
               <p className="mt-1 text-4xl font-semibold text-neutral-900 tabular-nums">
                 {result.remaining}
                 <span className="ml-1 text-base font-medium text-neutral-500">/ {result.allowedAbsences}일</span>
@@ -58,7 +58,7 @@ export function AttendanceSummaryWidget({ result, periodLabel, lastClosedDate, e
               </div>
             ))}
           </dl>
-          <p className="text-xs text-neutral-500">환산 결석 {result.convertedAbsences}일 (지각·조퇴 누적 환산 포함)</p>
+          <p className="text-xs text-neutral-500">총 결석 {result.convertedAbsences}일 (지각·조퇴 포함)</p>
           {total && (
             <p className="text-xs text-neutral-700 tabular-nums">
               과정 전체: 결석 {total.absent} · 지각 {total.late} · 조퇴 {total.earlyLeave} · 병결·휴가 {total.excusedUsed}

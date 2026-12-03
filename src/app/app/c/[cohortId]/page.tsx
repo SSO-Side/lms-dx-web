@@ -65,7 +65,7 @@ export default async function CohortHomePage({ params }: CohortHomePageProps) {
     isAcademyStaffRole(ctx.role)
       ? { href: "/app/academy", label: "학원 홈" }
       : ctx.role === Role.INSTRUCTOR &&
-          (await listStaffCohortIds(ctx.user.id)).length > 1
+        (await listStaffCohortIds(ctx.user.id)).length > 1
         ? { href: "/app/overview", label: "담당 반" }
         : undefined;
   const header = (
@@ -107,7 +107,7 @@ export default async function CohortHomePage({ params }: CohortHomePageProps) {
               cohortId={id}
               title="내 티켓"
               tickets={tickets.data}
-              emptyMessage="진행 중인 티켓이 없습니다."
+              emptyMessage="처리 중인 티켓이 없습니다."
               moreHref={`/app/c/${id}/tickets`}
               action={
                 <Link href={`/app/c/${id}/tickets?new=absence`} className={buttonVariants({ size: "sm" })}>

@@ -21,9 +21,8 @@ export default async function MarketPage({ searchParams }: Props) {
   return (
     <div className="space-y-8">
       <section className="max-w-2xl">
-        <p className="text-sm font-medium text-primary-600">KDT 수강생 팀 프로젝트</p>
-        <h1 className="mt-2 text-2xl font-semibold text-neutral-900 lg:text-3xl">직접 만들고 수치로 검증한 프로젝트</h1>
-        <p className="mt-3 text-neutral-600">문제 정의부터 배포·성능 개선까지 마친 팀 프로젝트입니다. 채용 커피챗이나 프로젝트 도입 문의를 남길 수 있습니다.</p>
+        <h1 className="mt-2 text-2xl font-semibold text-neutral-900 lg:text-3xl">KDT 수강생 프로젝트</h1>
+        <p className="mt-3 text-neutral-600">기획과 개발, 배포·성능 개선까지 전 과정을 직접 마친 프로젝트입니다. 채용 커피챗이나 프로젝트 도입 문의를 남겨보세요.</p>
       </section>
 
       {stacks.length > 0 && (

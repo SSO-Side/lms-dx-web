@@ -132,6 +132,7 @@ export async function getCohortDocumentStatus(cohortId: number): Promise<{ rows:
       updatedAt: s.documents[0] ? formatDateTime(s.documents[0].updatedAt) : null,
     };
   });
+  
   return { rows, stages: countStages(rows.map((r) => r.stage)) };
 }
 
