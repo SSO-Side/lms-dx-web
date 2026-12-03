@@ -41,7 +41,12 @@ export async function askChatbotAction(cohortId: number, sessionId: string, ques
     const res = await askChatbot({ sessionId, question, role: toChatRole(ctx.role), cohortId: ctx.cohortId, academyId }, docs);
     // 카드는 수강생 본인에게만. 누구인지는 로그인 정보로만 정한다
     if (!res.ok || res.data.personalTopic !== "attendance" || ctx.role !== Role.STUDENT) return res;
-    return { ...res, attendance: await myAttendanceCard(ctx.cohortId, ctx.user.id) };
+    const attendance = await myAttendanceCard(ctx.cohortId, ctx.user.id);
+    // 규정을 못 찾은 답이라도 카드에 숫자가 있으면 "확인할 수 없습니다" 대신 카드를 안내한다
+    if (!res.data.grounded && attendance.ok && attendance.result) {
+      return { ok: true, data: { ...res.data, answer: "아래 내 출결 카드에서 확인해 주세요.", grounded: true }, attendance };
+    }
+    return { ...res, attendance };
   } catch (e) {
     if (e instanceof AccessDeniedError) return DENIED;
     throw e;
