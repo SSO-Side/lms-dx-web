@@ -6,6 +6,12 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
       "port": 3333
+    },
+    {
+      "name": "chatbot",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["../chatbot/node_modules/next/dist/bin/next", "dev", "../chatbot", "-p", "3001"],
+      "port": 3001
     }
   ]
 }
