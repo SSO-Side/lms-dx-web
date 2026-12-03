@@ -14,6 +14,27 @@ type Msg =
   | { from: "bot"; text: string; sources: { docId: number; title: string; page?: number | null }[]; grounded: boolean }
   | { from: "error"; text: string };
 
+function ChatbotIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true" className={className}>
+      {/* 안테나 */}
+      <line x1="16" y1="5" x2="16" y2="9.5" strokeWidth="2" strokeLinecap="round" className="stroke-primary-500" />
+      <circle cx="16" cy="4.5" r="2" className="fill-primary-500" />
+      {/* 양쪽 귀 */}
+      <rect x="2.5" y="15" width="3" height="6" rx="1.5" className="fill-primary-300" />
+      <rect x="26.5" y="15" width="3" height="6" rx="1.5" className="fill-primary-300" />
+      {/* 머리 */}
+      <rect x="5" y="9" width="22" height="18" rx="6" className="fill-primary-500" />
+      {/* 얼굴 화면 */}
+      <rect x="8.5" y="12.5" width="15" height="10" rx="3.5" className="fill-primary-50" />
+      {/* 눈·미소 */}
+      <circle cx="13" cy="16.8" r="1.55" className="fill-primary-700" />
+      <circle cx="19" cy="16.8" r="1.55" className="fill-primary-700" />
+      <path d="M14 19.8Q16 21.3 18 19.8" strokeWidth="1.5" strokeLinecap="round" className="stroke-primary-500" />
+    </svg>
+  );
+}
+
 export function ChatbotWidget({ cohortId }: { cohortId: number }) {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -51,8 +72,9 @@ export function ChatbotWidget({ cohortId }: { cohortId: number }) {
           className="fixed inset-x-3 bottom-36 z-40 flex h-[min(32rem,calc(100dvh-11rem))] flex-col overflow-hidden rounded-xl border border-neutral-200 bg-card shadow-lg sm:inset-x-auto sm:right-6 sm:w-96 lg:bottom-24 lg:h-[min(34rem,calc(100dvh-8rem))]"
         >
           <header className="flex items-center justify-between border-b border-neutral-200 px-4 py-3">
-            <div>
-              <h1 className="text-sm font-semibold text-neutral-900">학원 안내 챗봇</h1>
+            <div className="flex items-center gap-2">
+              <ChatbotIcon className="size-7 shrink-0" />
+              <h1 className="translate-y-0.5 text-base font-semibold text-neutral-900">학원 안내 챗봇</h1>
             </div>
             <Button variant="ghost" size="icon" onClick={() => setOpen(false)} aria-label="챗봇 닫기" className="cursor-pointer">
               <X />

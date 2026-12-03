@@ -17,7 +17,12 @@ export type InterviewResult =
 // 개인정보가 들어 있는 기본정보 항목은 제외한다 (docs/ai-integration.md).
 const EXCLUDED_KEYS = new Set(["basic"]);
 const TIMEOUT_MS = 60_000;
+const MAX_ATTEMPTS = 3;
 const FAIL_MESSAGE = "오류가 발생했습니다. 잠시 후 다시 시도해 주세요.";
+const UNEXPECTED_SCRIPT_RE = /(?!\p{Script=Hangul})(?![A-Za-z])\p{L}/u;
+const DECLARATIVE_ENDING = /(주세요|십시오|바랍니다|드립니다|습니다|입니다|합니다)\?$/;
+const INTERROGATIVE_ENDING =
+  /(나요|가요|까요|니까|[은는인신]지요|어떠세요|어떠셨어요|어땠어요|생각하세요|주시겠어요)\.?$/;
 
 /** 이력서·자기소개서 내용을 프롬프트용 텍스트로 이어붙인다. 내용이 없으면 빈 문자열. */
 export function buildDocumentText(docs: DocumentInput): string {
@@ -109,14 +114,27 @@ export function parseInterviewQuestions(raw: string): InterviewQuestion[] {
   }
 
   return questions.slice(0, 5).map(({ question }) => ({
-    // 평서형 어미 뒤에 붙은 물음표를 마침표로 보정한다
-    question: question.replace(/(주세요|십시오|바랍니다|드립니다|습니다|입니다|합니다)\?$/, "$1."),
+    question: QuestionPunctuation(question),
   }));
 }
 
-/** 로컬 LLM을 호출해 면접 질문 5개를 생성한다. 60초가 지나면 중단한다. */
-export async function getInterviewQuestions(documentText: string): Promise<InterviewResult> {
-  const prompt = buildLLMPrompt(documentText);
+/** 평서형 어미 뒤의 `?`는 `.`으로, 의문형 어미 뒤의 `.`(또는 부호 누락)은 `?`로 보정한다. */
+function QuestionPunctuation(question: string): string {
+  if (DECLARATIVE_ENDING.test(question)) {
+    return question.replace(DECLARATIVE_ENDING, "$1.");
+  }
+  if (INTERROGATIVE_ENDING.test(question)) {
+    return question.replace(INTERROGATIVE_ENDING, "$1?");
+  }
+  return question;
+}
+
+/** 외국 문자(키릴·한자·일본어 등)가 포함됐는지 검사한다. */
+export function hasUnexpectedScript(text: string): boolean {
+  return UNEXPECTED_SCRIPT_RE.test(text);
+}
+
+async function requestLLM(prompt: string): Promise<string> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
 
@@ -136,19 +154,39 @@ export async function getInterviewQuestions(documentText: string): Promise<Inter
     if (!res.ok) throw new Error(`LLM HTTP ${res.status}`);
 
     const data = (await res.json()) as { response?: string };
-    const raw = data.response ?? "";
-    const questions = parseInterviewQuestions(raw);
-    if (questions.length === 0) {
-      console.error(`질문 파싱 실패 (응답 길이: ${raw.length})`);
-      return { ok: false, error: FAIL_MESSAGE };
+    return data.response ?? "";
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** 로컬 LLM을 호출해 면접 질문 5개를 생성한다. 파싱 실패나 외국 문자 혼입 시 최대 2회 재시도한다. */
+export async function getInterviewQuestions(documentText: string): Promise<InterviewResult> {
+  const prompt = buildLLMPrompt(documentText);
+
+  try {
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      const raw = await requestLLM(prompt);
+      const questions = parseInterviewQuestions(raw);
+
+      if (questions.length === 0) {
+        console.warn(`질문 파싱 실패 (${attempt}/${MAX_ATTEMPTS}, 응답 길이: ${raw.length})`);
+        continue;
+      }
+
+      if (questions.some((q) => hasUnexpectedScript(q.question))) {
+        console.warn(`외국 문자 혼입 감지 (${attempt}/${MAX_ATTEMPTS})`);
+        continue;
+      }
+
+      return { ok: true, questions };
     }
 
-    return { ok: true, questions };
+    console.error(`질문 생성 실패 (${MAX_ATTEMPTS}회 시도 초과)`);
+    return { ok: false, error: FAIL_MESSAGE };
   } catch (e) {
     const detail = e instanceof Error ? `${e.name}: ${e.message}` : "unknown";
     console.error(`LLM 호출 실패 (${detail})`);
     return { ok: false, error: FAIL_MESSAGE };
-  } finally {
-    clearTimeout(timer);
   }
 }
