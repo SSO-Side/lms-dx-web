@@ -6,12 +6,13 @@ import { useRef, useState, useTransition, useEffect } from "react";
 import Link from "next/link";
 import { MessageCircle, X, Send, FileText, AlertTriangle } from "lucide-react";
 import { askChatbotAction } from "@/server/chatbot";
-import { CHAT_QUESTION_MAX } from "@/lib/ai/types";
+import { CHAT_QUESTION_MAX, type ChatAttendanceCard } from "@/lib/ai/types";
+import { AttendanceSummaryWidget } from "@/components/widgets/AttendanceSummaryWidget";
 import { Button } from "@/components/ui/button";
 
 type Msg =
   | { from: "user"; text: string }
-  | { from: "bot"; text: string; sources: { docId: number; title: string; page?: number | null }[]; grounded: boolean }
+  | { from: "bot"; text: string; sources: { docId: number; title: string; page?: number | null }[]; grounded: boolean; attendance?: ChatAttendanceCard }
   | { from: "error"; text: string };
 
 export function ChatbotWidget({ cohortId }: { cohortId: number }) {
@@ -35,7 +36,7 @@ export function ChatbotWidget({ cohortId }: { cohortId: number }) {
     startTransition(async () => {
       try {
         const res = await askChatbotAction(cohortId, sessionId.current, q);
-        setMsgs((m) => [...m, res.ok ? { from: "bot", text: res.data.answer, sources: res.data.sources, grounded: res.data.grounded } : { from: "error", text: res.error }]);
+        setMsgs((m) => [...m, res.ok ? { from: "bot", text: res.data.answer, sources: res.data.sources, grounded: res.data.grounded, attendance: res.attendance } : { from: "error", text: res.error }]);
       } catch {
         setMsgs((m) => [...m, { from: "error", text: "답변을 받지 못했습니다. 잠시 후 다시 시도해 주세요." }]);
       }
@@ -79,23 +80,35 @@ export function ChatbotWidget({ cohortId }: { cohortId: number }) {
                   {m.text}
                 </div>
               ) : (
-                <div key={i} className="mr-8 space-y-2 rounded-lg bg-neutral-100 px-3 py-2 text-sm text-neutral-900">
-                  <p className="whitespace-pre-wrap">{m.text}</p>
-                  {m.sources.length > 0 && (
-                    <ul className="space-y-0.5 border-t border-neutral-200 pt-2 text-xs text-neutral-600">
-                      {m.sources.map((s) => (
-                        <li key={`${s.docId}-${s.page ?? 0}`} className="flex items-center gap-1">
-                          <FileText className="size-3.5 shrink-0" aria-hidden />
-                          근거: {s.title}
-                          {s.page ? ` ${s.page}쪽` : ""}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {!m.grounded && (
-                    <Link href={`/app/c/${cohortId}/tickets`} className="inline-block text-xs font-medium text-primary-500 underline underline-offset-2">
-                      담당자에게 문의하기
-                    </Link>
+                <div key={i} className="space-y-2">
+                  <div className="mr-8 space-y-2 rounded-lg bg-neutral-100 px-3 py-2 text-sm text-neutral-900">
+                    <p className="whitespace-pre-wrap">{m.text}</p>
+                    {m.sources.length > 0 && (
+                      <ul className="space-y-0.5 border-t border-neutral-200 pt-2 text-xs text-neutral-600">
+                        {m.sources.map((s) => (
+                          <li key={`${s.docId}-${s.page ?? 0}`} className="flex items-center gap-1">
+                            <FileText className="size-3.5 shrink-0" aria-hidden />
+                            근거: {s.title}
+                            {s.page ? ` ${s.page}쪽` : ""}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {!m.grounded && (
+                      <Link href={`/app/c/${cohortId}/tickets`} className="inline-block text-xs font-medium text-primary-500 underline underline-offset-2">
+                        담당자에게 문의하기
+                      </Link>
+                    )}
+                  </div>
+                  {m.attendance && (
+                    <AttendanceSummaryWidget
+                      result={m.attendance.ok ? m.attendance.result : null}
+                      periodLabel={m.attendance.ok ? m.attendance.periodLabel : undefined}
+                      lastClosedDate={m.attendance.ok ? m.attendance.lastClosedDate : null}
+                      excusedLimit={m.attendance.ok ? m.attendance.excusedLimit : null}
+                      href={`/app/c/${cohortId}/attendance`}
+                      error={m.attendance.ok ? undefined : "출결을 불러오지 못했습니다. '자세히'에서 확인해 주세요."}
+                    />
                   )}
                 </div>
               )

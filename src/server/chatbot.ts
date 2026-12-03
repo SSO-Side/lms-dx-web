@@ -2,6 +2,7 @@
 
 // 챗봇(M4) 서버 액션: 질문, 매뉴얼 PDF 등록·삭제. 질문은 requireCohortAccess(cohortId는 경로 값만), 문서 관리는 계정의 학원 단위 검사.
 import { revalidatePath } from "next/cache";
+import { Role } from "@prisma/client";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { requireCohortAccess, AccessDeniedError } from "@/lib/access/requireCohortAccess";
@@ -9,21 +10,38 @@ import { requireAuthUser } from "@/lib/auth/session";
 import { canManageAcademyChatDocsPure } from "@/lib/access/checker";
 import { askChatbot, uploadServiceDoc, deleteServiceDoc } from "@/lib/ai/chatbot";
 import { toChatRole } from "@/lib/ai/audience";
-import { CHAT_QUESTION_MAX, CHAT_DOC_TITLE_MAX, compactPages, type ChatResponse, type ServiceDoc } from "@/lib/ai/types";
+import { CHAT_QUESTION_MAX, CHAT_DOC_TITLE_MAX, compactPages, type ChatAttendanceCard, type ChatResponse, type ServiceDoc } from "@/lib/ai/types";
 import { checkChatDoc, saveFile, deleteFile, safeFileName } from "@/lib/storage";
+import { computePeriodAttendance, getAttendanceBase } from "./attendance-queries";
 import { getCohortAcademyId, listVisibleChatDocs } from "./chatbot-queries";
 
 const DENIED = { ok: false as const, error: "권한이 없습니다." };
 
+/** 로그인한 수강생 본인의 출결 카드. 실패해도 챗봇 답은 보여 주도록 예외를 내지 않는다. */
+async function myAttendanceCard(cohortId: number, studentId: number): Promise<ChatAttendanceCard> {
+  try {
+    const base = await getAttendanceBase(cohortId);
+    const period = base.currentPeriod;
+    const [mine] = period ? await computePeriodAttendance(cohortId, base, period, studentId) : [];
+    return { ok: true, result: mine?.result ?? null, periodLabel: period?.label, lastClosedDate: base.lastClosedDate, excusedLimit: base.config.excused.limit };
+  } catch {
+    console.error("[chatbot] 출결 카드 계산 실패");
+    return { ok: false };
+  }
+}
+
 /** 챗봇에 질문한다. sessionId는 대화창마다 클라이언트가 만든 uuid. */
-export async function askChatbotAction(cohortId: number, sessionId: string, question: string): Promise<{ ok: true; data: ChatResponse } | { ok: false; error: string }> {
+export async function askChatbotAction(cohortId: number, sessionId: string, question: string): Promise<{ ok: true; data: ChatResponse; attendance?: ChatAttendanceCard } | { ok: false; error: string }> {
   try {
     const ctx = await requireCohortAccess(cohortId, "chat:ask");
     const academyId = await getCohortAcademyId(ctx.cohortId);
     if (!academyId) return DENIED;
     if (question.trim().length > CHAT_QUESTION_MAX) return { ok: false, error: `질문은 ${CHAT_QUESTION_MAX}자 이내로 입력해 주세요.` };
     const docs = await listVisibleChatDocs(academyId, ctx.role);
-    return await askChatbot({ sessionId, question, role: toChatRole(ctx.role), cohortId: ctx.cohortId, academyId }, docs);
+    const res = await askChatbot({ sessionId, question, role: toChatRole(ctx.role), cohortId: ctx.cohortId, academyId }, docs);
+    // 카드는 수강생 본인에게만. 누구인지는 로그인 정보로만 정한다
+    if (!res.ok || res.data.personalTopic !== "attendance" || ctx.role !== Role.STUDENT) return res;
+    return { ...res, attendance: await myAttendanceCard(ctx.cohortId, ctx.user.id) };
   } catch (e) {
     if (e instanceof AccessDeniedError) return DENIED;
     throw e;
