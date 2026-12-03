@@ -1,6 +1,6 @@
 // 필수 테스트(출결 계산): docs/spec/attendance.md 표를 그대로 옮겨 검사한다.
 import { describe, it, expect } from "vitest";
-import { computeAttendance, withDefaults, type Ev, type EvType, type Opening, type AttendanceConfig } from "./compute";
+import { computeAttendance, sumAttendanceCounts, withDefaults, type Ev, type EvType, type Opening, type AttendanceConfig } from "./compute";
 
 // docs/spec/attendance.md §4 표를 그대로 옮긴 표 기반 테스트
 const evs = (type: EvType, count: number, excused = false): Ev[] =>
@@ -49,5 +49,16 @@ describe("computeAttendance (attendance.md §4)", () => {
     const config: AttendanceConfig = withDefaults(row.config);
     const r = computeAttendance({ trainingDays: row.n, events: row.events, opening: row.opening, config });
     expect([r.allowedAbsences, r.convertedAbsences, r.excusedUsed, r.excusedOverflow, r.remaining, r.grade]).toEqual(row.expect);
+  });
+});
+
+describe("sumAttendanceCounts", () => {
+  it("단위기간별 횟수를 더한다 (이관값 포함, 공결은 결석과 따로)", () => {
+    const config = withDefaults();
+    const opening: Opening = { absent: 1, late: 2, earlyLeave: 0, out: 1, excusedUsed: 1, asOfDate: "2026-10-10" };
+    const a = computeAttendance({ trainingDays: 20, events: [...evs("LATE", 1), ...evs("ABSENT", 2, true)], opening, config });
+    const b = computeAttendance({ trainingDays: 20, events: [...evs("EARLY_LEAVE", 1), ...evs("ABSENT", 1)], config });
+    expect(sumAttendanceCounts([a, b])).toEqual({ absent: 2, late: 3, earlyLeave: 1, out: 1, excusedUsed: 3 });
+    expect(sumAttendanceCounts([])).toEqual({ absent: 0, late: 0, earlyLeave: 0, out: 0, excusedUsed: 0 });
   });
 });

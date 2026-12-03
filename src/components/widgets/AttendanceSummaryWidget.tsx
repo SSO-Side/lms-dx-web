@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { Widget } from "@/components/Widget";
 import { StatusBadge } from "@/components/StatusBadge";
-import type { AttendanceResult } from "@/lib/attendance/compute";
+import type { AttendanceResult, AttendanceTotal } from "@/lib/attendance/compute";
 
 export interface AttendanceSummaryWidgetProps {
   result: AttendanceResult | null;
@@ -12,10 +12,12 @@ export interface AttendanceSummaryWidgetProps {
   excusedLimit: number | null;
   href?: string;
   error?: string;
+  /** 과정 전체 횟수. 주면 아래에 한 줄 더 보여 준다 (챗봇 카드) */
+  total?: AttendanceTotal;
 }
 
 /** screens.md §1 수강생 "내 출결" 위젯. */
-export function AttendanceSummaryWidget({ result, periodLabel, lastClosedDate, excusedLimit, href, error }: AttendanceSummaryWidgetProps) {
+export function AttendanceSummaryWidget({ result, periodLabel, lastClosedDate, excusedLimit, href, error, total }: AttendanceSummaryWidgetProps) {
   return (
     <Widget
       title="내 출결"
@@ -57,6 +59,11 @@ export function AttendanceSummaryWidget({ result, periodLabel, lastClosedDate, e
             ))}
           </dl>
           <p className="text-xs text-neutral-500">환산 결석 {result.convertedAbsences}일 (지각·조퇴 누적 환산 포함)</p>
+          {total && (
+            <p className="text-xs text-neutral-700 tabular-nums">
+              과정 전체: 결석 {total.absent} · 지각 {total.late} · 조퇴 {total.earlyLeave} · 병결·휴가 {total.excusedUsed}
+            </p>
+          )}
         </div>
       )}
     </Widget>

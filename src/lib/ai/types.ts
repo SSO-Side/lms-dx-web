@@ -1,5 +1,6 @@
 // 챗봇 API 요청·응답 타입과 zod 스키마 (docs/ai-integration.md 3.1). 외부 응답은 그대로 믿지 않고 검증한다.
 import { z } from "zod";
+import type { AttendanceResult, AttendanceTotal } from "@/lib/attendance/compute";
 
 /** 챗봇 질문 길이 한도 */
 export const CHAT_QUESTION_MAX = 500;
@@ -22,6 +23,8 @@ export const chatResponseSchema = z.object({
   grounded: z.boolean(),
   suggestedChips: z.array(z.string()).max(5).optional(),
   engineVersion: z.string(),
+  // 본인 출결 질문이라는 표시. 모르는 값이 와도 답은 살린다
+  personalTopic: z.enum(["attendance"]).optional().catch(undefined),
 });
 export type ChatResponse = z.infer<typeof chatResponseSchema>;
 
@@ -51,5 +54,10 @@ export function compactPages(pages: number[] | null | undefined): string | null 
   }
   return parts.join(",").slice(0, 300);
 }
+
+/** 답 아래에 붙는 본인 출결 카드. LMS가 계산하며 챗봇 서비스에는 보내지 않는다 */
+export type ChatAttendanceCard =
+  | { ok: true; result: AttendanceResult | null; total: AttendanceTotal; periodLabel?: string; lastClosedDate: string | null; excusedLimit: number | null }
+  | { ok: false };
 
 export type ChatResult ={ ok: true; data: ChatResponse } | { ok: false; error: string };
