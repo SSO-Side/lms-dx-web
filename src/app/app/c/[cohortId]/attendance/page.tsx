@@ -50,7 +50,7 @@ export default async function AttendancePage({ params, searchParams }: Props) {
   const header = (
     <PageHeader
       title="출결"
-      back={{ href: `/app/c/${ctx.cohortId}`, label: "반 홈" }}
+      back={{ href: `/app/c/${ctx.cohortId}`, label: "홈" }}
       description={canWrite ? "예외만 입력하면 잔여 허용 결석일이 자동으로 계산됩니다." : "담당 반의 출결 현황 (열람 전용)"}
     />
   );
@@ -145,7 +145,7 @@ async function StudentView({ cohortId, studentId, periodParam }: { cohortId: num
 
   return (
     <div className="mx-auto max-w-2xl lg:mx-0 lg:max-w-4xl">
-      <PageHeader back={{ href: `/app/c/${cohortId}`, label: "반 홈" }} title="내 출결" description="입력·수정은 담당 매니저가 합니다. 이상이 있으면 티켓으로 문의해 주세요." />
+      <PageHeader back={{ href: `/app/c/${cohortId}`, label: "홈" }} title="내 출결" description="출결에 이상이 있으면 티켓으로 문의해 주세요." />
       <AttendanceBanner lastClosedDate={base.lastClosedDate} unclosedDates={[]} />
       <div className="space-y-4">
         <AttendanceSummaryWidget
@@ -177,7 +177,7 @@ async function StudentView({ cohortId, studentId, periodParam }: { cohortId: num
           title="일자별 기록"
           subtitle={period ? `${period.startDate} ~ ${period.endDate} · 훈련일 ${period.trainingDays}일` : undefined}
           density="comfortable"
-          empty={events.length === 0 ? { message: "이 단위기간에는 결석·지각·조퇴 기록이 없습니다." } : undefined}
+          empty={events.length === 0 ? { message: "결석·지각·조퇴 기록이 없습니다." } : undefined}
         >
           <ul className="divide-y divide-neutral-200">
             {events.map((e) => (

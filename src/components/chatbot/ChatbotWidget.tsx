@@ -52,8 +52,7 @@ export function ChatbotWidget({ cohortId }: { cohortId: number }) {
         >
           <header className="flex items-center justify-between border-b border-neutral-200 px-4 py-3">
             <div>
-              <h2 className="text-sm font-semibold text-neutral-900">학원 안내 챗봇</h2>
-              <p className="text-xs text-neutral-500">등록된 매뉴얼을 근거로 답변합니다.</p>
+              <h1 className="text-sm font-semibold text-neutral-900">학원 안내 챗봇</h1>
             </div>
             <Button variant="ghost" size="icon" onClick={() => setOpen(false)} aria-label="챗봇 닫기" className="cursor-pointer">
               <X />
@@ -63,9 +62,9 @@ export function ChatbotWidget({ cohortId }: { cohortId: number }) {
           <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3" aria-live="polite">
             {msgs.length === 0 && (
               <p className="rounded-md bg-neutral-100 px-3 py-2 text-sm text-neutral-600">
-                궁금한 점을 물어보세요. 예: 공결 인정 기준이 뭐예요?
+                궁금한 점을 물어보세요. (예: 공결 인정 기준)
                 <br />
-                <span className="text-xs text-neutral-500">질문에 이름·연락처 같은 개인정보를 입력하지 마세요.</span>
+                <span className="text-xs text-neutral-500">개인정보(이름·연락처 등)는 입력하지 마세요.</span>
               </p>
             )}
             {msgs.map((m, i) =>

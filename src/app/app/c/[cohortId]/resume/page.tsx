@@ -63,7 +63,7 @@ export default async function ResumePage({ params, searchParams }: Props) {
     const documents = tab === "mine" ? await listMyDocuments(ctx.cohortId, ctx.user.id) : [];
     return (
       <div className="mx-auto max-w-3xl lg:mx-0 lg:max-w-4xl">
-        <PageHeader back={{ href: `/app/c/${ctx.cohortId}`, label: "반 홈" }} title="내 서류" description="이력서·자기소개서를 양식에 맞춰 작성하고 강사 첨삭을 받습니다." />
+        <PageHeader back={{ href: `/app/c/${ctx.cohortId}`, label: "홈" }} title="내 서류" description="이력서와 자기소개서를 작성하고 첨삭을 받습니다." />
         <Tabs
           current={tab}
           items={[
@@ -88,7 +88,7 @@ export default async function ResumePage({ params, searchParams }: Props) {
       <>
         <SectionSwitch items={careerSections(ctx.cohortId, hasActionPermission(ctx.role, "lead:read"))} current="resume" />
         <PageHeader
-          back={{ href: `/app/c/${ctx.cohortId}`, label: "반 홈" }}
+          back={{ href: `/app/c/${ctx.cohortId}`, label: "홈" }}
           title="서류 첨삭"
           description="같은 반 수강생의 서류입니다. 행을 누르면 작성 내용 열람, 코멘트, 상태 변경을 할 수 있습니다."
         />
@@ -124,7 +124,7 @@ export default async function ResumePage({ params, searchParams }: Props) {
     <>
       <SectionSwitch items={careerSections(ctx.cohortId, hasActionPermission(ctx.role, "lead:read"))} current="resume" />
       <PageHeader
-        back={{ href: `/app/c/${ctx.cohortId}`, label: "반 홈" }}
+        back={{ href: `/app/c/${ctx.cohortId}`, label: "홈" }}
         title="서류 현황"
         description="수강생별 이력서·자기소개서 진행 상태입니다. 진행 단계는 가장 덜 진행된 서류 기준입니다."
       />

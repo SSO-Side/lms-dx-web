@@ -98,9 +98,9 @@ export default async function TeamPage({ params, searchParams }: Props) {
     return (
       <div className="mx-auto max-w-3xl lg:mx-0 lg:max-w-4xl">
         <PageHeader
-          back={{ href: `/app/c/${ctx.cohortId}`, label: "반 홈" }}
+          back={{ href: `/app/c/${ctx.cohortId}`, label: "홈" }}
           title="팀 프로젝트"
-          description="기획안, 단계별 체크포인트, 주간 로그를 팀과 함께 관리합니다."
+          description="팀 프로젝트 진행 현황과 주간 로그를 관리합니다."
         />
         <Tabs
           current={tab}
@@ -139,7 +139,7 @@ export default async function TeamPage({ params, searchParams }: Props) {
     <>
       <SectionSwitch items={careerSections(ctx.cohortId, hasActionPermission(ctx.role, "lead:read"))} current="team" />
       <PageHeader
-        back={{ href: `/app/c/${ctx.cohortId}`, label: "반 홈" }}
+        back={{ href: `/app/c/${ctx.cohortId}`, label: "홈" }}
         title={canManage ? "팀 프로젝트" : "팀 프로젝트 현황"}
         description={
           staffTab === "showcase"
