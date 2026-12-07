@@ -36,6 +36,19 @@ function ChatbotIcon({ className }: { className?: string }) {
   );
 }
 
+/**
+ * 대화창 번호(uuid v4). crypto.randomUUID는 https·localhost에서만 있어서,
+ * 휴대폰으로 http://<PC 주소>에 접속하면 없었다. getRandomValues는 어디서나 된다.
+ */
+function newSessionId(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
 export function ChatbotWidget({ cohortId }: { cohortId: number }) {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -51,7 +64,7 @@ export function ChatbotWidget({ cohortId }: { cohortId: number }) {
   const send = (text: string) => {
     const q = text.trim();
     if (!q || pending) return;
-    if (!sessionId.current) sessionId.current = crypto.randomUUID();
+    if (!sessionId.current) sessionId.current = newSessionId();
     setMsgs((m) => [...m, { from: "user", text: q }]);
     setInput("");
     startTransition(async () => {
