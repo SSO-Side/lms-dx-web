@@ -23,8 +23,8 @@ export const chatResponseSchema = z.object({
   grounded: z.boolean(),
   suggestedChips: z.array(z.string()).max(5).optional(),
   engineVersion: z.string(),
-  // 본인 출결 질문이라는 표시. 모르는 값이 와도 답은 살린다
-  personalTopic: z.enum(["attendance"]).optional().catch(undefined),
+  // LMS가 카드를 붙일 주제(본인 출결 · 내 과정). 모르는 값이 와도 답은 살린다
+  personalTopic: z.enum(["attendance", "course"]).optional().catch(undefined),
 });
 export type ChatResponse = z.infer<typeof chatResponseSchema>;
 
@@ -58,6 +58,23 @@ export function compactPages(pages: number[] | null | undefined): string | null 
 /** 답 아래에 붙는 본인 출결 카드. LMS가 계산하며 챗봇 서비스에는 보내지 않는다 */
 export type ChatAttendanceCard =
   | { ok: true; result: AttendanceResult | null; total: AttendanceTotal; periodLabel?: string; lastClosedDate: string | null; excusedLimit: number | null }
+  | { ok: false };
+
+/** 답 아래에 붙는 내 과정 카드. 로그인한 사람이 보고 있는 반의 정보이며 챗봇 서비스에는 보내지 않는다 */
+export type ChatCourseCard =
+  | {
+      ok: true;
+      name: string;
+      room: string | null;
+      startDate: string;
+      endDate: string;
+      /** 요일(0=일 ~ 6=토)별 [시작, 끝] */
+      weekly: Record<string, [string, string]>;
+      /** 오늘(포함)부터 종강까지 남은 훈련일 */
+      remainingDays: number;
+      /** 오늘 이후 휴강일 (최대 3개) */
+      upcomingHolidays: string[];
+    }
   | { ok: false };
 
 export type ChatResult ={ ok: true; data: ChatResponse } | { ok: false; error: string };

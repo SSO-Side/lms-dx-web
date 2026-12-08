@@ -6,13 +6,14 @@ import { useRef, useState, useTransition, useEffect } from "react";
 import Link from "next/link";
 import { MessageCircle, X, Send, FileText, AlertTriangle } from "lucide-react";
 import { askChatbotAction } from "@/server/chatbot";
-import { CHAT_QUESTION_MAX, type ChatAttendanceCard } from "@/lib/ai/types";
+import { CHAT_QUESTION_MAX, type ChatAttendanceCard, type ChatCourseCard } from "@/lib/ai/types";
 import { AttendanceSummaryWidget } from "@/components/widgets/AttendanceSummaryWidget";
+import { CourseSummaryWidget } from "@/components/widgets/CourseSummaryWidget";
 import { Button } from "@/components/ui/button";
 
 type Msg =
   | { from: "user"; text: string }
-  | { from: "bot"; text: string; sources: { docId: number; title: string; page?: number | null }[]; grounded: boolean; attendance?: ChatAttendanceCard }
+  | { from: "bot"; text: string; sources: { docId: number; title: string; page?: number | null }[]; grounded: boolean; attendance?: ChatAttendanceCard; course?: ChatCourseCard }
   | { from: "error"; text: string };
 
 function ChatbotIcon({ className }: { className?: string }) {
@@ -70,7 +71,7 @@ export function ChatbotWidget({ cohortId }: { cohortId: number }) {
     startTransition(async () => {
       try {
         const res = await askChatbotAction(cohortId, sessionId.current, q);
-        setMsgs((m) => [...m, res.ok ? { from: "bot", text: res.data.answer, sources: res.data.sources, grounded: res.data.grounded, attendance: res.attendance } : { from: "error", text: res.error }]);
+        setMsgs((m) => [...m, res.ok ? { from: "bot", text: res.data.answer, sources: res.data.sources, grounded: res.data.grounded, attendance: res.attendance, course: res.course } : { from: "error", text: res.error }]);
       } catch {
         setMsgs((m) => [...m, { from: "error", text: "답변을 받지 못했습니다. 잠시 후 다시 시도해 주세요." }]);
       }
@@ -143,6 +144,13 @@ export function ChatbotWidget({ cohortId }: { cohortId: number }) {
                       excusedLimit={m.attendance.ok ? m.attendance.excusedLimit : null}
                       href={`/app/c/${cohortId}/attendance`}
                       error={m.attendance.ok ? undefined : "출결을 불러오지 못했습니다. '자세히'에서 확인해 주세요."}
+                    />
+                  )}
+                  {m.course && (
+                    <CourseSummaryWidget
+                      {...(m.course.ok ? m.course : {})}
+                      href={`/app/c/${cohortId}`}
+                      error={m.course.ok ? undefined : "과정 정보를 불러오지 못했습니다. '반 홈'에서 확인해 주세요."}
                     />
                   )}
                 </div>

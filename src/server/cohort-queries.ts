@@ -2,6 +2,7 @@
 // 호출 측이 먼저 requireCohortAccess(tryCohortAccess)로 권한을 확인하고 ctx.cohortId만 넘긴다.
 import type { Prisma } from "@prisma/client";
 import { db } from "@/lib/db";
+import { dateToYmd, ymdToDate } from "@/lib/dates";
 
 /** 티켓을 맡길 주담당 매니저 id. 비활성 계정은 제외하며, 없으면 null(학원 관리자가 처리). */
 export async function findActivePrimaryManagerId(cohortId: number, client: Prisma.TransactionClient = db): Promise<number | null> {
@@ -18,6 +19,25 @@ export async function getCohortInfo(cohortId: number) {
     where: { id: cohortId },
     select: { name: true, trainingType: true, room: true, startDate: true, endDate: true, status: true },
   });
+}
+
+/** 챗봇 '내 과정' 카드용: 반 정보 + 남은 훈련일 + 다가오는 휴강일 (날짜는 YYYY-MM-DD) */
+export async function getCohortCourseSummary(cohortId: number, today: string) {
+  const [c, remainingDays, holidays] = await Promise.all([
+    db.cohort.findUnique({ where: { id: cohortId }, select: { name: true, room: true, startDate: true, endDate: true, weeklySchedule: true } }),
+    db.trainingDay.count({ where: { cohortId, isTraining: true, date: { gte: ymdToDate(today) } } }),
+    db.trainingDay.findMany({ where: { cohortId, isTraining: false, date: { gte: ymdToDate(today) } }, select: { date: true }, orderBy: { date: "asc" }, take: 3 }),
+  ]);
+  if (!c) return null;
+  return {
+    name: c.name,
+    room: c.room,
+    startDate: dateToYmd(c.startDate),
+    endDate: dateToYmd(c.endDate),
+    weekly: (c.weeklySchedule ?? {}) as Record<string, [string, string]>,
+    remainingDays,
+    upcomingHolidays: holidays.map((h) => dateToYmd(h.date)),
+  };
 }
 
 /** 반 설정 화면용 반 정보(기본 정보·주간 시간표·휴일) */
