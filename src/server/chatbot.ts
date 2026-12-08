@@ -10,11 +10,13 @@ import { requireAuthUser } from "@/lib/auth/session";
 import { canManageAcademyChatDocsPure } from "@/lib/access/checker";
 import { askChatbot, uploadServiceDoc, deleteServiceDoc } from "@/lib/ai/chatbot";
 import { toChatRole } from "@/lib/ai/audience";
-import { CHAT_QUESTION_MAX, CHAT_DOC_TITLE_MAX, compactPages, type ChatAttendanceCard, type ChatResponse, type ServiceDoc } from "@/lib/ai/types";
+import { CHAT_QUESTION_MAX, CHAT_DOC_TITLE_MAX, compactPages, type ChatAttendanceCard, type ChatCourseCard, type ChatResponse, type ServiceDoc } from "@/lib/ai/types";
 import { checkChatDoc, saveFile, deleteFile, safeFileName } from "@/lib/storage";
 import { sumAttendanceCounts } from "@/lib/attendance/compute";
 import { computePeriodAttendance, getAttendanceBase } from "./attendance-queries";
 import { getCohortAcademyId, listVisibleChatDocs } from "./chatbot-queries";
+import { getCohortCourseSummary } from "./cohort-queries";
+import { todayYmd } from "@/lib/dates";
 
 const DENIED = { ok: false as const, error: "권한이 없습니다." };
 
@@ -37,8 +39,22 @@ async function myAttendanceCard(cohortId: number, studentId: number): Promise<Ch
   }
 }
 
+/** 보고 있는 반의 과정 카드. 실패해도 챗봇 답은 보여 주도록 예외를 내지 않는다. */
+async function myCourseCard(cohortId: number): Promise<ChatCourseCard> {
+  try {
+    const c = await getCohortCourseSummary(cohortId, todayYmd());
+    return c ? { ok: true, ...c } : { ok: false };
+  } catch {
+    console.error("[chatbot] 과정 카드 조회 실패");
+    return { ok: false };
+  }
+}
+
+/** 과정 카드가 붙을 때의 답. 문서의 날짜는 다른 반 것일 수 있어 카드만 보게 한다 */
+const COURSE_ANSWER = "내 과정 정보는 아래 카드에서 확인해 주세요.";
+
 /** 챗봇에 질문한다. sessionId는 대화창마다 클라이언트가 만든 uuid. */
-export async function askChatbotAction(cohortId: number, sessionId: string, question: string): Promise<{ ok: true; data: ChatResponse; attendance?: ChatAttendanceCard } | { ok: false; error: string }> {
+export async function askChatbotAction(cohortId: number, sessionId: string, question: string): Promise<{ ok: true; data: ChatResponse; attendance?: ChatAttendanceCard; course?: ChatCourseCard } | { ok: false; error: string }> {
   try {
     const ctx = await requireCohortAccess(cohortId, "chat:ask");
     const academyId = await getCohortAcademyId(ctx.cohortId);
@@ -46,7 +62,13 @@ export async function askChatbotAction(cohortId: number, sessionId: string, ques
     if (question.trim().length > CHAT_QUESTION_MAX) return { ok: false, error: `질문은 ${CHAT_QUESTION_MAX}자 이내로 입력해 주세요.` };
     const docs = await listVisibleChatDocs(academyId, ctx.role);
     const res = await askChatbot({ sessionId, question, role: toChatRole(ctx.role), cohortId: ctx.cohortId, academyId }, docs);
-    // 카드는 수강생 본인에게만. 누구인지는 로그인 정보로만 정한다
+    // 과정 카드는 반 정보라 역할과 상관없이. 반은 경로의 cohortId(ctx)로만 정한다
+    if (res.ok && res.data.personalTopic === "course") {
+      const course = await myCourseCard(ctx.cohortId);
+      if (!course.ok) return { ...res, course };
+      return { ok: true, data: { ...res.data, answer: COURSE_ANSWER, sources: [], grounded: true }, course };
+    }
+    // 출결 카드는 수강생 본인에게만. 누구인지는 로그인 정보로만 정한다
     if (!res.ok || res.data.personalTopic !== "attendance" || ctx.role !== Role.STUDENT) return res;
     const attendance = await myAttendanceCard(ctx.cohortId, ctx.user.id);
     // 규정을 못 찾은 답이라도 카드에 숫자가 있으면 "확인할 수 없습니다" 대신 카드를 안내한다
