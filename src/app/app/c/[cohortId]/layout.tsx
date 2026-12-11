@@ -40,7 +40,7 @@ export default async function CohortLayout({ children, params }: CohortLayoutPro
       studentMode={user.role === Role.STUDENT}
     >
       {children}
-      <ChatbotWidget cohortId={numCohortId} />
+      <ChatbotWidget cohortId={numCohortId} showSources={user.role !== Role.STUDENT} />
     </AppShell>
   );
 }

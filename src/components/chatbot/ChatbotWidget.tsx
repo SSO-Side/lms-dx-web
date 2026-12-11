@@ -50,7 +50,8 @@ function newSessionId(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-export function ChatbotWidget({ cohortId }: { cohortId: number }) {
+/** showSources: 답 아래 '근거: 문서명' 줄. 수강생 화면에서는 숨긴다(2026-12-11 진호님: 수강생에게는 필요 없음) */
+export function ChatbotWidget({ cohortId, showSources = true }: { cohortId: number; showSources?: boolean }) {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
@@ -96,7 +97,14 @@ export function ChatbotWidget({ cohortId }: { cohortId: number }) {
             </Button>
           </header>
 
-          <div className="flex-1 space-y-3 overflow-y-auto px-4 py-3" aria-live="polite">
+          {/* 카드·문의 링크를 누르면 창을 닫는다: 챗봇은 반 레이아웃에 붙어 있어 이동해도 창이 남고, 이미 반 홈이면 '반 홈'을 눌러도 아무 변화가 없어 보인다 */}
+          <div
+            className="flex-1 space-y-3 overflow-y-auto px-4 py-3"
+            aria-live="polite"
+            onClickCapture={(e) => {
+              if ((e.target as HTMLElement).closest("a[href]")) setOpen(false);
+            }}
+          >
             {msgs.length === 0 && (
               <p className="rounded-md bg-neutral-100 px-3 py-2 text-sm text-neutral-600">
                 궁금한 점을 물어보세요. (예: 공결 인정 기준)
@@ -118,7 +126,7 @@ export function ChatbotWidget({ cohortId }: { cohortId: number }) {
                 <div key={i} className="space-y-2">
                   <div className="mr-8 space-y-2 rounded-lg bg-neutral-100 px-3 py-2 text-sm text-neutral-900">
                     <p className="whitespace-pre-wrap">{m.text}</p>
-                    {m.sources.length > 0 && (
+                    {showSources && m.sources.length > 0 && (
                       <ul className="space-y-0.5 border-t border-neutral-200 pt-2 text-xs text-neutral-600">
                         {m.sources.map((s) => (
                           <li key={`${s.docId}-${s.page ?? 0}`} className="flex items-center gap-1">
